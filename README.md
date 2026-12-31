@@ -310,6 +310,18 @@ Default configuration (`120m × 90m` site, 3 APs, 7 obstacles, log-distance mode
 
 Switching to the free-space model (`--model fspl --threshold -70`) removes all obstacle loss and expands theoretical radii to 170–400 m, pushing coverage to ~99% — a useful sanity check that the obstacle model is meaningfully affecting results.
 
+## Localization & J-ISPIN Experiments
+
+The **69.2% coverage** figure above is a coverage-planning result from `main.py`; it is not a localization accuracy result and does not validate PGOA-RF. The separate `pgoa_rf/` research package contains audited obstacle/RSSI helpers, split-conformal radial calibration, and a 10-seed localization benchmark. Run it from the repository root with:
+
+```bash
+python -m pgoa_rf.run_jispin_10seed
+```
+
+The benchmark reads `outputs/pgoa_rf_jispin/jispin_manifest.json` and writes its CSV tables and publication figures under `outputs/pgoa_rf_jispin/`. Its current manifest declares **synthetic simulator-only** results; no external Wi-Fi CSV or historical `outputs/pgoa_rf_audited/` 5-seed artifacts were present when this package was prepared. `Obs-WKNN` is a privileged comparison because it receives true obstacle-crossing side information at inference. PGOA-RF inference uses RSSI fingerprints and learned features, not configured/ground-truth AP coordinates.
+
+An independent real-Wi-Fi evaluation can be loaded with `pgoa_rf.external_wifi`; it does not rewrite or mix the simulator train/calibration/test splits. The manuscript draft is `paper/main_jispin.tex`. Replace the generic IEEE journal class with the J-ISPIN template files selected through IEEE Template Selector before ScholarOne submission, and complete the author/declaration placeholders.
+
 ## 🛣️  Future Work
 
 - Multi-floor / 3-D propagation with floor-to-floor attenuation

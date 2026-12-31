@@ -1,0 +1,279 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{graphicx}
+\usepackage{url}
+
+\markboth{IEEE Journal of Indoor and Seamless Positioning and Navigation}
+{Karn: Physics-Guided RSSI Fingerprint Localization}
+
+\begin{document}
+
+\title{Physics-Guided, Observation-Aware Wi-Fi Fingerprint Localization:
+A Reproducible Synthetic Benchmark}
+
+\author{Ujjwal Kumar Karn%
+\thanks{The author is with the Wireless Network Coverage Planner research
+project. ORCID iD: [AUTHOR TO COMPLETE]. Corresponding author: [EMAIL TO
+COMPLETE].}}
+
+\maketitle
+
+\begin{abstract}
+Received-signal-strength (RSSI) fingerprinting is attractive for indoor
+positioning because it can reuse Wi-Fi measurements, but missing access
+points (APs), environmental changes, and poorly calibrated uncertainty can
+make reported accuracy difficult to interpret. This paper describes a
+reproducible, simulator-only evaluation of a physics-guided, observation-aware
+random-forest fingerprint regressor (PGOA-RF). Its inference features are
+RSSI fingerprints, observed-AP masks, received-power transforms, and a
+position estimate interpolated from training fingerprints; the estimator is
+not given configured or ground-truth AP coordinates. We compare it with
+K-nearest neighbors (KNN), weighted KNN (WKNN), random forest (RF), a
+multilayer perceptron (MLP), a privileged obstacle-aware WKNN baseline, and a
+physics-feature MLP over ten independent seeds. The benchmark separately
+reports nominal operation, exactly one randomly dropped AP among three, and
+shifted obstacles. Split-conformal radial sets, rigid and unaligned AP
+geometry audits, seed-level confidence intervals, and exact paired
+Wilcoxon tests make calibration and small-sample limits explicit. All
+reported experiments are synthetic: no external or real-site Wi-Fi dataset
+was available. The supplied runner generates the tables and figures from the
+declared manifest, so its results should be interpreted as a controlled
+software benchmark, not as field validation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Indoor positioning, Wi-Fi fingerprinting, received signal strength,
+conformal prediction, access-point dropout, radio-map localization.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Indoor positioning from Wi-Fi RSSI can be deployed without installing
+specialized ranging infrastructure, but RSSI is sensitive to multipath,
+obstructions, receiver variation, and AP availability. Fingerprint methods
+learn the relationship between observed signal vectors and surveyed
+positions; classic systems such as RADAR and Horus established this approach
+and its practical challenges \cite{bahl2000,youssef2005}. A useful evaluation
+must distinguish a clean fingerprint benchmark from robustness to missing
+APs and changes in the propagation environment.
+
+This work provides a self-contained research layer beside an existing RF
+coverage simulator. It evaluates an explicitly specified PGOA-RF variant,
+reports uncertainty after a held-out split-conformal calibration step, and
+separates privileged obstacle information from ordinary RSSI observations.
+The experiments are intentionally synthetic because no external Wi-Fi
+measurements were supplied. We do not interpret the coverage percentage in
+the companion planning application as localization accuracy.
+
+The contributions are: (1) a ten-seed benchmark with disjoint training,
+calibration, and test samples; (2) nominal, one-of-three AP dropout, and
+shifted-obstacle regimes; (3) an RSSI-only-at-inference PGOA-RF model and
+three feature/dropout ablations; and (4) a reproducible geometry and
+conformal-calibration audit with uncertainty and paired-test reporting.
+
+\section{Prior Work}
+Fingerprinting maps observed WLAN signal strengths to locations; RADAR
+combined empirical signal measurements with scene modeling, while Horus
+developed probabilistic WLAN localization \cite{bahl2000,youssef2005}.
+Machine-learning regressors and nearest-neighbor variants are common
+fingerprint baselines. Our comparison uses conventional KNN, distance-weighted
+KNN, a random forest, and an MLP as reference estimators rather than claiming
+a new general-purpose RF propagation model.
+
+Conformal prediction provides finite-sample marginal coverage under
+exchangeability without requiring a parametric residual distribution
+\cite{lei2018}. Here it calibrates a radial prediction set from an independent
+calibration split. It does not guarantee conditional coverage under the
+deliberately shifted test regimes. Confidence intervals over ten simulation
+seeds and exact paired signed-rank tests are reported as descriptive
+replication summaries; they are not substitutes for field replication.
+
+\section{Benchmark and Protocol}
+\subsection{Synthetic Radio Map}
+The simulator configuration defines a $120\,\mathrm{m}\times90\,\mathrm{m}$
+site, three APs, seven rectangular obstacles, a log-distance path-loss model,
+and a receiver floor of $-110$ dBm for this benchmark. Training, calibration,
+and test receiver positions are independently drawn uniformly over the
+rectangular site. For each AP, received power is computed from configured
+EIRP, frequency, distance, and ray-obstacle attenuation, then perturbed by
+zero-mean Gaussian shadowing with $2.5$ dB standard deviation. Readings below
+the floor are clipped and explicitly marked as censored; this censoring flag
+is distinct from the separate AP-outage mask. This generated
+dataset is distinct from the existing simulator-only coverage grid and its
+coverage metric.
+
+Each seed uses 600 training positions, 150 calibration positions, and 250
+test positions. The ten seeds are listed in
+\texttt{outputs/pgoa\_rf\_jispin/jispin\_manifest.json}. No train, calibration,
+or test rows are taken from an external dataset, and the external-data
+adapter does not modify these splits.
+
+\subsection{Regimes and Estimators}
+The nominal test set uses the configured AP and obstacle layout. In the
+\emph{1-of-3 AP dropout} regime, exactly one AP measurement is masked,
+uniformly at random for each test point. In the shifted-obstacle regime,
+obstacles are translated by $(+8,-5)$ m, clipped to the site, while training
+and calibration remain nominal. The test coordinates are shared across the
+regimes for a seed.
+
+KNN uses seven uniform-weight neighbors; WKNN uses inverse-distance
+fingerprint weighting. RF is a 100-tree random forest, and MLP is a
+standardized two-hidden-layer neural regressor. Phys-MLP additionally
+receives observation masks and the dBm-to-nW power transform. Obs-WKNN also
+receives ray-obstacle crossing indicators computed from the true configured
+AP positions and obstacle map. It is therefore marked as a
+\emph{privileged side-information} comparator, not an RSSI-only baseline.
+
+PGOA-RF is a 120-tree random forest trained on RSSI, observation
+masks, received power in nW, and a seven-neighbor position estimate computed
+from training RSSI fingerprints and their surveyed receiver coordinates.
+During training, one third of samples are additionally augmented with one
+randomly masked AP. The inference call uses the measured RSSI vector and the
+learned training radio map; configured or ground-truth AP coordinates are
+not passed to PGOA-RF. The ablations independently remove the power-domain
+features (\texttt{no\_phys}), the fingerprint-derived geometry feature
+(\texttt{no\_geom}), or the AP-dropout augmentation
+(\texttt{no\_dropout}).
+
+\subsection{Calibration and Statistical Reporting}
+For each fitted estimator and seed, the calibration split supplies radial
+residuals $s_i=\|\mathbf{y}_i-\hat{\mathbf{y}}_i\|_2$. At nominal level
+$1-\alpha$, the split-conformal radius is the finite-sample order statistic
+\begin{equation}
+  \hat{q}_{1-\alpha}
+  = s_{(\lceil(n_{\mathrm{cal}}+1)(1-\alpha)\rceil)}
+\end{equation}
+with the index capped at $n_{\mathrm{cal}}$. A test point is covered when
+its radial error does not exceed this radius. We define
+$\mathrm{ECE}_{68}=|\widehat{\mathrm{coverage}}_{68}-0.68|$ on the
+independent test set; it is an absolute marginal coverage discrepancy, not
+a binned classification calibration score. Coverage under shifted regimes
+is measured using the nominally calibrated radius.
+
+The tables report mean and p90 radial error across 250 test points per seed.
+The 95\% intervals are Student-$t$ intervals over ten seed-level means
+($9$ degrees of freedom). Each exact two-sided Wilcoxon signed-rank test
+compares paired seed-level mean errors of one baseline against PGOA-RF;
+positive baseline-minus-PGOA-RF differences favor PGOA-RF. With ten pairs,
+there are at most $2^{10}$ sign assignments and the smallest attainable
+two-sided p-value without ties is $2/2^{10}=0.00195$. This design has limited
+power for small or inconsistent effects, and the seeds are not independent
+real-world sites. Pairwise p-values are exploratory and are not adjusted for
+multiple comparisons.
+
+\section{Results}
+\subsection{Regime-Aware Localization}
+Table~\ref{tab:regime-results} and Fig.~\ref{fig:main} report the generated
+per-seed results. The privileged Obs-WKNN result should not be interpreted
+as a deployable RSSI-only comparison. AP dropout and obstacle shifts alter
+the observation distribution relative to training; the corresponding
+regime-specific scores are shown rather than pooled into a single headline
+number. The exact paired p-values and confidence intervals are descriptive
+for this ten-seed synthetic experiment. Full per-seed results are preserved
+in \texttt{e7\_stress\_results.csv}.
+
+\input{results_table.tex}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../outputs/pgoa_rf_jispin/fig1_main_mean_p90_ci.png}
+\caption{Mean and p90 localization error by synthetic regime. Error bars
+show 95\% seed-level confidence intervals; Obs-WKNN uses privileged
+obstacle-crossing side information.}
+\label{fig:main}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../outputs/pgoa_rf_jispin/fig2_error_ecdf.png}
+\caption{Empirical CDF of test-point radial error aggregated across seeds,
+shown separately for the nominal, AP-dropout, and shifted-obstacle regimes.
+The horizontal axis is logarithmic to retain visibility of the long-tail
+neural-regressor errors.}
+\label{fig:ecdf}
+\end{figure*}
+
+\subsection{AP Geometry and Reliability}
+The geometry audit estimates each AP position by grid-searching candidate
+coordinates against training RSSI and surveyed receiver positions, using
+the configured path-loss and obstacle model. Ground-truth AP positions are
+used only to score the independent geometry audit; they are not model
+inference features. Unaligned RMSE measures direct coordinate error. Rigid
+aligned RMSE first removes a single best-fit 2-D rotation and translation,
+which separates layout-shape agreement from absolute frame registration.
+Per-AP reliability weights are normalized exponentials of the geometry-fit
+residual scale. These are model-based synthetic audit weights, not empirical
+real-site confidence. Table~\ref{tab:geometry-calibration} reports
+seed-level summaries; the full estimates and weights are in
+\texttt{e4\_geometry\_calibration.csv}.
+
+\input{geometry_table.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../outputs/pgoa_rf_jispin/fig4_calibration_reliability.png}
+\caption{Empirical test coverage of PGOA-RF split-conformal radial sets
+against nominal levels. Error bars are 95\% intervals across seeds.
+Marginal calibration on the nominal synthetic distribution does not imply
+coverage under distribution shift.}
+\label{fig:calibration}
+\end{figure}
+
+\subsection{Ablations}
+Figure~\ref{fig:ablations} compares PGOA-RF with the three feature and
+augmentation ablations in all regimes. These controlled removals identify
+which parts of this implementation affect its synthetic benchmark behavior;
+they do not establish general causal contributions across hardware,
+buildings, or datasets. Per-seed ablation outcomes are available in
+\texttt{e7\_ablation\_seed\_results.csv}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../outputs/pgoa_rf_jispin/fig3_ablations.png}
+\caption{PGOA-RF ablations under nominal, one-of-three AP dropout, and
+shifted-obstacle conditions. Intervals summarize ten seed-level mean errors.}
+\label{fig:ablations}
+\end{figure}
+
+\section{External and Real-Wi-Fi Validation}
+No external or real-Wi-Fi RSSI CSV was present in the submitted workspace,
+so no external validation score is claimed. The supplied
+\texttt{pgoa\_rf.external\_wifi} adapter reads coordinate and AP RSSI columns,
+retains explicit missing-AP masks, and evaluates a pre-fitted estimator
+without changing simulator splits. A future external evaluation must document
+dataset provenance and licensing, AP/receiver mapping, train/test separation,
+coordinate units, missing-data treatment, and any domain adaptation before
+its results can be compared with the synthetic experiment.
+
+\section{Limitations and Conclusion}
+The benchmark uses one hand-configured synthetic floor plan, a fixed
+log-distance propagation law, simulated Gaussian shadowing, and uniform
+receiver positions. It does not model receiver heterogeneity, real
+measurement noise, temporal changes, or independent buildings. In
+particular, the generated results do not demonstrate deployment readiness
+or generalization to real Wi-Fi. The obstacle-aware baseline has privileged
+map access, and conformal marginal coverage may fail after the declared
+distribution shifts. The ten-seed exact paired tests have limited power.
+
+This research layer makes the synthetic localization protocol, calibration,
+and results reproducible while keeping the existing coverage simulator
+unchanged. Real-site data collection and external validation remain
+necessary before making empirical J-ISPIN claims about field performance.
+
+\section*{Declarations}
+\textbf{ORCID iDs:} [AUTHOR TO COMPLETE].\\
+\textbf{Funding:} [AUTHOR TO COMPLETE; state ``No external funding'' if
+applicable].\\
+\textbf{Competing interests:} [AUTHOR TO COMPLETE].\\
+\textbf{Data and code availability:} The simulator configuration, research
+code, synthetic benchmark manifest, generated CSV tables, and figures are
+provided with this submission package. No external Wi-Fi measurement data
+are included.\\
+\textbf{Ethics approval and consent:} Not applicable to the synthetic
+simulation described here.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

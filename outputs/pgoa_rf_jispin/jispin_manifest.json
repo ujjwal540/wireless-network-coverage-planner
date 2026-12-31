@@ -1,0 +1,25 @@
+{
+  "benchmark": "PGOA-RF synthetic localization benchmark",
+  "dataset_kind": "synthetic_only",
+  "external_wifi_csv": null,
+  "historical_audited_5seed_artifacts": null,
+  "seed_count": 10,
+  "seeds": [11, 23, 37, 41, 53, 67, 71, 83, 97, 101],
+  "train_calibration_test_samples": [600, 150, 250],
+  "coordinate_sampling": "Independent uniform positions within the configured 120 m by 90 m rectangular area.",
+  "receiver_noise_sigma_db": 2.5,
+  "rssi_floor_dbm": -110.0,
+  "obstacle_shift_m": [8.0, -5.0],
+  "conformal_calibration_coverage": 0.68,
+  "scenarios": [
+    "nominal",
+    "one_of_three_ap_dropout",
+    "shifted_obstacles"
+  ],
+  "notes": [
+    "Results are simulator-generated and are not external or real-site validation.",
+    "The PGOA-RF inference input contains RSSI fingerprints, observation masks, power-domain features, and a training-fingerprint geometry estimate; it does not receive configured or ground-truth AP coordinates.",
+    "Obs-WKNN receives true ray-obstacle crossing indicators at inference and is a privileged side-information baseline.",
+    "The historical outputs/pgoa_rf_audited/ directory was not present when this manifest was created."
+  ]
+}
